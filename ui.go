@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -25,7 +26,10 @@ import (
 	"github.com/UlrichFrank/teamwerk-oss/tools/video-encoder/internal/progress"
 )
 
-const noGame = "Freier Titel"
+const (
+	noGame     = "Freier Titel"
+	noFileText = "Noch keine Datei gewählt — Datei auswählen oder ins Fenster ziehen."
+)
 
 // optAppend/optReplace sind die Optionen der Hinzufügen-oder-Ersetzen-Auswahl
 // (video-upload-anhaengen-oder-ersetzen), sichtbar nur wenn zum gewählten
@@ -57,9 +61,9 @@ type meta struct {
 // Moduswechsel zwischen zwei Versuchen desselben Uploads soll keinen
 // Job-Reset (neue Video-Zeile, neue tus-Session) auslösen.
 type job struct {
-	src        string
-	encoded    string // "" solange nicht fertig encodiert
-	account    string // Server + E-Mail der Anmeldung, unter der videoID angelegt wurde
+	srcs       []string // Teile in Abspielreihenfolge; mehrere werden zu einem Video zusammengefügt
+	encoded    string   // "" solange nicht fertig encodiert
+	account    string   // Server + E-Mail der Anmeldung, unter der videoID angelegt wurde
 	meta       meta
 	videoID    int
 	location   string
@@ -80,8 +84,9 @@ type ui struct {
 	videosByGame map[int]client.ExistingVideo // gameID → bereits vorhandene(s) Video(s), für die Ersetzen-Auswahl
 	eligible     client.Eligible              // Mannschaften + Spiele, für die der Nutzer hochladen darf (video-upload-eligible-teams); reine Vorauswahl, Server entscheidet verbindlich
 
-	srcPath      string
+	srcPaths     []string // gewählte Teile in Abspielreihenfolge
 	fileLabel    *widget.Label
+	fileList     *fyne.Container // eine Zeile je Teil: Nummer, Name, Größe, ↑ ↓ ✕
 	chooseBtn    *widget.Button
 	teamSelect   *widget.Select
 	gameSelect   *widget.Select
@@ -125,9 +130,14 @@ func (u *ui) warmUp() {
 }
 
 func (u *ui) build() fyne.CanvasObject {
-	u.fileLabel = widget.NewLabel("Noch keine Datei gewählt — Datei auswählen oder ins Fenster ziehen.")
+	u.fileLabel = widget.NewLabel(noFileText)
 	u.fileLabel.Wrapping = fyne.TextWrapWord
-	u.chooseBtn = widget.NewButtonWithIcon("Datei auswählen …", theme.FolderOpenIcon(), u.chooseFile)
+	u.chooseBtn = widget.NewButtonWithIcon("Datei(en) hinzufügen …", theme.FolderOpenIcon(), u.chooseFile)
+	u.fileList = container.NewVBox()
+	partsHint := widget.NewLabel("Besteht das Spiel aus mehreren Teilen (z. B. zwei Halbzeiten), alle Dateien hinzufügen " +
+		"und die Reihenfolge mit den Pfeilen anpassen: TeamWERK bekommt daraus ein einziges Video.")
+	partsHint.Wrapping = fyne.TextWrapWord
+	partsHint.Importance = widget.LowImportance
 
 	// Hinzufügen-oder-Ersetzen-Auswahl (video-upload-anhaengen-oder-ersetzen):
 	// nur sichtbar, wenn zum gewählten Spiel schon (ein) Video(s) existieren
@@ -183,7 +193,7 @@ func (u *ui) build() fyne.CanvasObject {
 	u.account.Importance = widget.LowImportance
 
 	content := container.NewVBox(
-		widget.NewCard("1. Videodatei", "", container.NewVBox(u.fileLabel, container.NewHBox(u.chooseBtn))),
+		widget.NewCard("1. Videodatei", "", container.NewVBox(u.fileLabel, u.fileList, container.NewHBox(u.chooseBtn), partsHint)),
 		widget.NewCard("2. Angaben", "", container.NewVBox(form, hint, u.replaceBox)),
 		widget.NewCard("3. Encodieren und hochladen", "",
 			container.NewVBox(container.NewHBox(u.startBtn, u.cancelBtn), u.bar, u.status, u.link)),
@@ -399,14 +409,14 @@ func (u *ui) chooseFile() {
 		patterns[i] = "*" + ext
 	}
 	go func() {
-		path, err := zenity.SelectFile(
+		paths, err := zenity.SelectFileMultiple(
 			zenity.Title("Spielvideo auswählen"),
 			zenity.FileFilters{{Name: "Videodateien", Patterns: patterns, CaseFold: true}},
 		)
 		fyne.Do(func() {
 			switch {
 			case err == nil:
-				u.setSource(path)
+				u.addSources(paths)
 			case errors.Is(err, zenity.ErrCanceled):
 			default:
 				u.chooseFileFallback()
@@ -421,7 +431,7 @@ func (u *ui) chooseFileFallback() {
 			return
 		}
 		_ = r.Close()
-		u.setSource(r.URI().Path())
+		u.addSources([]string{r.URI().Path()})
 	}, u.win)
 	d.SetFilter(storage.NewExtensionFileFilter(videoExtensions))
 	d.Resize(fyne.NewSize(700, 500))
@@ -429,31 +439,114 @@ func (u *ui) chooseFileFallback() {
 }
 
 func (u *ui) onDropped(_ fyne.Position, uris []fyne.URI) {
+	var paths []string
 	for _, uri := range uris {
 		if uri.Scheme() == "file" {
-			u.setSource(uri.Path())
-			return
+			paths = append(paths, uri.Path())
 		}
 	}
+	u.addSources(paths)
 }
 
-func (u *ui) setSource(path string) {
+// addSources hängt Dateien an die Teileliste an (Reihenfolge der Auswahl, bei
+// mehreren gleichzeitig gewählten Dateien nach Dateiname sortiert — Kameras
+// nummerieren ihre Teile fortlaufend). Dieselbe Datei steht nie zweimal darin.
+func (u *ui) addSources(paths []string) {
 	if u.busy {
 		return
 	}
-	fi, err := os.Stat(path)
-	if err != nil || !fi.Mode().IsRegular() {
-		u.status.SetText("Das ist keine lesbare Datei: " + path)
+	if len(paths) > 1 {
+		sort.Strings(paths)
+	}
+	for _, path := range paths {
+		fi, err := os.Stat(path)
+		if err != nil || !fi.Mode().IsRegular() {
+			u.status.SetText("Das ist keine lesbare Datei: " + path)
+			return
+		}
+		if !containsString(u.srcPaths, path) {
+			u.srcPaths = append(u.srcPaths, path)
+		}
+	}
+	u.sourcesChanged()
+}
+
+func (u *ui) moveSource(i, delta int) {
+	j := i + delta
+	if u.busy || j < 0 || j >= len(u.srcPaths) {
 		return
 	}
-	if u.job != nil && u.job.src != path {
+	u.srcPaths[i], u.srcPaths[j] = u.srcPaths[j], u.srcPaths[i]
+	u.sourcesChanged()
+}
+
+func (u *ui) removeSource(i int) {
+	if u.busy || i < 0 || i >= len(u.srcPaths) {
+		return
+	}
+	u.srcPaths = append(u.srcPaths[:i:i], u.srcPaths[i+1:]...)
+	u.sourcesChanged()
+}
+
+// sourcesChanged baut die Teileliste neu auf. Ein vorhandenes Encodat gilt nur
+// für genau diese Teile in genau dieser Reihenfolge, sonst wird es verworfen.
+func (u *ui) sourcesChanged() {
+	if u.job != nil && !equalStrings(u.job.srcs, u.srcPaths) {
 		u.discardJob()
 	}
-	u.srcPath = path
-	u.fileLabel.SetText(fmt.Sprintf("%s (%s)", filepath.Base(path), formatSize(fi.Size())))
+	u.fileList.Objects = nil
+	for i, path := range u.srcPaths {
+		i, path := i, path
+		size := ""
+		if fi, err := os.Stat(path); err == nil {
+			size = " (" + formatSize(fi.Size()) + ")"
+		}
+		name := widget.NewLabel(fmt.Sprintf("%d. %s%s", i+1, filepath.Base(path), size))
+		name.Truncation = fyne.TextTruncateEllipsis
+		up := widget.NewButtonWithIcon("", theme.MoveUpIcon(), func() { u.moveSource(i, -1) })
+		down := widget.NewButtonWithIcon("", theme.MoveDownIcon(), func() { u.moveSource(i, 1) })
+		del := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { u.removeSource(i) })
+		if i == 0 {
+			up.Disable()
+		}
+		if i == len(u.srcPaths)-1 {
+			down.Disable()
+		}
+		u.fileList.Add(container.NewBorder(nil, nil, nil, container.NewHBox(up, down, del), name))
+	}
+	u.fileList.Refresh()
+	switch len(u.srcPaths) {
+	case 0:
+		u.fileLabel.SetText(noFileText)
+	case 1:
+		u.fileLabel.SetText("Eine Datei gewählt.")
+	default:
+		u.fileLabel.SetText(fmt.Sprintf("%d Teile — werden in dieser Reihenfolge zu einem Video zusammengefügt:", len(u.srcPaths)))
+	}
 	u.status.SetText("")
 	u.link.Hide()
 	u.bar.Hide()
+}
+
+func containsString(xs []string, v string) bool {
+	for _, x := range xs {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (u *ui) discardJob() {
@@ -480,7 +573,7 @@ func (u *ui) start() {
 		gameID:      u.gameIDs[u.gameSelect.Selected],
 	}
 	switch {
-	case u.srcPath == "":
+	case len(u.srcPaths) == 0:
 		u.status.SetText("Bitte zuerst eine Videodatei auswählen.")
 		return
 	case m.teamID == 0:
@@ -533,7 +626,7 @@ func (u *ui) pendingReplace(gameID int) (bool, []int) {
 
 func (u *ui) startJob(m meta, replace bool, replaceIDs []int) {
 	if u.job == nil {
-		u.job = &job{src: u.srcPath}
+		u.job = &job{srcs: append([]string(nil), u.srcPaths...)}
 	}
 	j := u.job
 	// Eine schon angelegte Video-Zeile gilt nur für dieselben Angaben und dieselbe
@@ -568,9 +661,11 @@ func (u *ui) run(ctx context.Context, c *client.Client, seasonID int, j *job) (i
 		if err != nil {
 			return 0, "", err
 		}
-		src, err := encode.Probe(ctx, ffmpeg, j.src)
-		if err != nil {
-			return 0, "", fmt.Errorf("die Datei lässt sich nicht als Video lesen: %w", err)
+		srcs := make([]encode.Source, len(j.srcs))
+		for i, path := range j.srcs {
+			if srcs[i], err = encode.Probe(ctx, ffmpeg, path); err != nil {
+				return 0, "", fmt.Errorf("%s lässt sich nicht als Video lesen: %w", filepath.Base(path), err)
+			}
 		}
 		// Das Format gibt der Server vor (H.265/1080p oder, als Rückfall für
 		// Geräte ohne HEVC, H.264/720p) — erst jetzt abfragen, damit ein
@@ -582,13 +677,30 @@ func (u *ui) run(ctx context.Context, c *client.Client, seasonID int, j *job) (i
 		if err := os.MkdirAll(u.workDir(), 0o755); err != nil {
 			return 0, "", err
 		}
-		stem := strings.TrimSuffix(filepath.Base(j.src), filepath.Ext(j.src))
+		first := j.srcs[0]
+		stem := strings.TrimSuffix(filepath.Base(first), filepath.Ext(first))
+		if len(j.srcs) > 1 {
+			stem += fmt.Sprintf("-%d-teile", len(j.srcs))
+		}
 		out := filepath.Join(u.workDir(), stem+"-"+profile.FileTag()+".mp4")
 		part := filepath.Join(u.workDir(), stem+"-"+profile.FileTag()+".part.mp4")
+		var args []string
+		total := srcs[0].Duration
+		if len(j.srcs) > 1 {
+			if args, err = encode.BuildConcatArgs(j.srcs, part, srcs, profile); err != nil {
+				return 0, "", err
+			}
+			total = encode.TotalDuration(srcs)
+		} else {
+			args = encode.BuildArgs(first, part, srcs[0], profile)
+		}
 		step := "Schritt 1 von 2: Encodieren (" + profile.Label() + ")"
+		if len(j.srcs) > 1 {
+			step = fmt.Sprintf("Schritt 1 von 2: %d Teile zusammenfügen und encodieren (%s)", len(j.srcs), profile.Label())
+		}
 		report := u.progressReporter(step)
 		u.showProgress(step, 0, "")
-		if err := encode.Run(ctx, ffmpeg, encode.BuildArgs(j.src, part, src, profile), src.Duration, func(f float64) { report(f, f) }); err != nil {
+		if err := encode.Run(ctx, ffmpeg, args, total, func(f float64) { report(f, f) }); err != nil {
 			_ = os.Remove(part)
 			return 0, "", err
 		}
@@ -704,8 +816,8 @@ func (u *ui) finish(c *client.Client, videoID int, deleteWarn string, err error)
 	switch {
 	case err == nil:
 		u.discardJob()
-		u.srcPath = ""
-		u.fileLabel.SetText("Noch keine Datei gewählt — Datei auswählen oder ins Fenster ziehen.")
+		u.srcPaths = nil
+		u.sourcesChanged()
 		u.bar.SetValue(1)
 		// Radio auf den sicheren Default zurücksetzen: die Auswahl gilt sonst
 		// weiter für den nächsten Upload zum selben Spiel, obwohl "Ersetzen"

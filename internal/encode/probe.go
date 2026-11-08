@@ -16,13 +16,21 @@ type Source struct {
 	Duration   time.Duration // 0, wenn unbekannt (Fortschritt dann unbestimmt)
 	HasVideo   bool
 	AudioCodec string // Codec der ersten Audiospur, "" ohne Audio
+	// Width/Height sind die angezeigten Maße (nach Drehung), FPS die Bildrate
+	// der ersten Videospur; 0, wenn unbekannt. Nur das Zusammenfügen mehrerer
+	// Teile braucht sie (BuildConcatArgs).
+	Width, Height int
+	FPS           float64
 }
 
 var (
 	durationRe = regexp.MustCompile(`Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)`)
 	// „Stream #0:1[0x2](und): Audio: aac (LC) …" — zwischen Stream-Nummer und
 	// Typ stehen optional [id] und (sprache), beide ohne Doppelpunkt.
-	streamRe = regexp.MustCompile(`Stream #\d+:\d+[^:]*:\s*(Video|Audio):\s*([A-Za-z0-9_]+)`)
+	videoDimRe = regexp.MustCompile(`Video:[^\n]*?[ ,](\d{2,5})x(\d{2,5})`)
+	fpsRe      = regexp.MustCompile(`(\d+(?:\.\d+)?) fps`)
+	rotationRe = regexp.MustCompile(`rotation of (-?\d+(?:\.\d+)?) degrees|rotate\s*:\s*(-?\d+)`)
+	streamRe   = regexp.MustCompile(`Stream #\d+:\d+[^:]*:\s*(Video|Audio):\s*([A-Za-z0-9_]+)`)
 )
 
 // Probe liest Dauer und Spuren der Quelle aus `ffmpeg -i` — das Tool bündelt
@@ -54,6 +62,24 @@ func ParseProbe(out string) Source {
 		s, _ := strconv.ParseFloat(m[3], 64)
 		src.Duration = time.Duration(h)*time.Hour + time.Duration(mi)*time.Minute +
 			time.Duration(s*float64(time.Second))
+	}
+	if m := videoDimRe.FindStringSubmatch(out); m != nil {
+		src.Width, _ = strconv.Atoi(m[1])
+		src.Height, _ = strconv.Atoi(m[2])
+		if r := rotationRe.FindStringSubmatch(out); r != nil {
+			deg := r[1]
+			if deg == "" {
+				deg = r[2]
+			}
+			if d, err := strconv.ParseFloat(deg, 64); err == nil {
+				if q := int(d+720.5) % 180; q >= 45 && q < 135 { // ±90°
+					src.Width, src.Height = src.Height, src.Width
+				}
+			}
+		}
+	}
+	if m := fpsRe.FindStringSubmatch(out); m != nil {
+		src.FPS, _ = strconv.ParseFloat(m[1], 64)
 	}
 	for _, m := range streamRe.FindAllStringSubmatch(out, -1) {
 		switch m[1] {
