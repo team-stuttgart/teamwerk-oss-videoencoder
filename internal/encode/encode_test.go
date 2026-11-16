@@ -137,6 +137,7 @@ func TestRun_FailureReportsExitCode(t *testing.T) {
 // kommt als H.264 High@4.0/yuv420p (360p bleibt 360p, kein Hochrechnen), AAC mit Keyframes bei 0/4/8 s heraus.
 // Ohne ffmpeg/ffprobe/libx264 im PATH übersprungen.
 func TestEncode_ResultMatchesTargetFormat(t *testing.T) {
+	t.Parallel() // eigenes t.TempDir(), kein gemeinsamer Zustand; zwei ffmpeg-Läufe à ~1,8 s
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg not in PATH")
@@ -267,6 +268,7 @@ func TestProfile_LabelAndTag(t *testing.T) {
 // Integrationstest mit echtem ffmpeg (libx265): HEVC Main@4.1, yuv420p, hvc1,
 // Keyframes bei 0/4/8 s als IDR. Ohne ffmpeg/ffprobe/libx265 übersprungen.
 func TestEncode_HEVC_ResultMatchesTargetFormat(t *testing.T) {
+	t.Parallel() // eigenes t.TempDir(), kein gemeinsamer Zustand; zwei ffmpeg-Läufe à ~1,8 s
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("ffmpeg not in PATH")
