@@ -43,7 +43,9 @@ Server-Build geraten) und nicht Teil von `make test`.
 | `internal/progress` | Drosselung der Fortschrittsmeldungen, Restzeit |
 
 Die `internal/`-Pakete sind reines Go und laufen in der CI
-(`.github/workflows/ci.yml`, Job `video-encoder`) ohne Fenstersystem.
+(eigener Workflow `.github/workflows/video-encoder.yml`, nur bei Änderungen unter
+`tools/video-encoder/`) ohne Fenstersystem. Er hängt bewusst nicht an `ci.yml`,
+damit er kein Release aufhält.
 
 ## Entwickeln
 
@@ -63,8 +65,13 @@ Token-Refresh nach 15 min aber nicht: das Refresh-Cookie ist `Secure`.
 
 ## Release
 
-`.github/workflows/release.yml`, Job `video-encoder`, baut bei jedem Release
-nativ pro Plattform (Fyne braucht CGo, deshalb kein Cross-Compile) und hängt an:
+Jedes Release trägt die Encoder-Assets. `.github/workflows/release.yml` baut sie
+aber nur neu (Job `video-encoder`, nativ pro Plattform, Fyne braucht CGo, deshalb
+kein Cross-Compile), wenn sich `tools/video-encoder/` seit dem jüngsten Release mit
+vollständigen Encoder-Assets geändert hat; sonst übernimmt Job `encoder-carryover`
+dessen Dateien. Neubau erzwingen: release manuell mit `encoder_build` starten (nötig
+etwa nach geänderten Repo-Variablen `ENCODER_APP_ID`/`ENCODER_DEFAULT_SERVER`).
+Angehängt werden:
 
 - `teamwerk-video-encoder-windows-amd64.exe`
 - `teamwerk-video-encoder-macos.dmg` (Universal: Apple Silicon + Intel)
