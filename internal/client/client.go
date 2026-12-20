@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/UlrichFrank/teamwerk-oss/tools/video-encoder/internal/encode"
+	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/encode"
 )
 
 var (

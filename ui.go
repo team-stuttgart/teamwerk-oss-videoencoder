@@ -19,11 +19,11 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/ncruces/zenity"
 
-	"github.com/UlrichFrank/teamwerk-oss/tools/video-encoder/internal/client"
-	"github.com/UlrichFrank/teamwerk-oss/tools/video-encoder/internal/encode"
-	"github.com/UlrichFrank/teamwerk-oss/tools/video-encoder/internal/ffmpegbin"
-	"github.com/UlrichFrank/teamwerk-oss/tools/video-encoder/internal/pick"
-	"github.com/UlrichFrank/teamwerk-oss/tools/video-encoder/internal/progress"
+	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/client"
+	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/encode"
+	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/ffmpegbin"
+	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/pick"
+	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/progress"
 )
 
 const (

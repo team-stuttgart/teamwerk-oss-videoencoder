@@ -1,4 +1,4 @@
-module github.com/UlrichFrank/teamwerk-oss/tools/video-encoder
+module github.com/team-stuttgart/teamwerk-oss/tools/video-encoder
 
 go 1.26.0
 
