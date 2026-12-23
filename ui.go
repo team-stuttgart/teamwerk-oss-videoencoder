@@ -899,7 +899,8 @@ func (u *ui) stopRun() {
 
 func (u *ui) showAbout() {
 	text := fmt.Sprintf("TeamWERK-VideoEncoder %s\n\n"+
-		"Encodiert Spielvideos auf diesem Rechner (Format vom Server vorgegeben: H.265/1080p oder H.264/720p) und lädt sie in TeamWERK hoch.\n\n%s",
+		"Encodiert Spielvideos auf diesem Rechner (Format vom Server vorgegeben: H.265/1080p oder H.264/720p) und lädt sie in TeamWERK hoch.\n\n"+
+		"Lizenz: GNU Affero General Public License v3.0 (AGPL-3.0-only). Quelltext: https://github.com/team-stuttgart/teamwerk-oss-videoencoder\n\n%s",
 		appVersion(u.app), ffmpegbin.Notice())
 	l := widget.NewLabel(text)
 	l.Wrapping = fyne.TextWrapWord
