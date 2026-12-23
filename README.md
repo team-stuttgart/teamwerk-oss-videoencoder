@@ -22,3 +22,9 @@ Operators: how to publish a release on your server is described in the TeamWERK 
 The app bundles an unmodified static GPL build of ffmpeg
 (<https://github.com/eugeneware/ffmpeg-static>), started as a separate process, not linked. Licence
 and origin are shown in the app under *Über / Lizenzen* and attached to every release.
+
+## Licence
+
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only), like
+[TeamWERK](https://github.com/team-stuttgart/teamwerk-oss). If you pass on a changed version, you must
+offer its source code as well. The bundled ffmpeg keeps its own licence (see above).
