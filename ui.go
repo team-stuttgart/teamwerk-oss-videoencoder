@@ -19,11 +19,11 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/ncruces/zenity"
 
-	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/client"
-	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/encode"
-	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/ffmpegbin"
-	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/pick"
-	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/progress"
+	"github.com/team-stuttgart/teamwerk-oss-videoencoder/internal/client"
+	"github.com/team-stuttgart/teamwerk-oss-videoencoder/internal/encode"
+	"github.com/team-stuttgart/teamwerk-oss-videoencoder/internal/ffmpegbin"
+	"github.com/team-stuttgart/teamwerk-oss-videoencoder/internal/pick"
+	"github.com/team-stuttgart/teamwerk-oss-videoencoder/internal/progress"
 )
 
 const (
@@ -898,7 +898,7 @@ func (u *ui) stopRun() {
 }
 
 func (u *ui) showAbout() {
-	text := fmt.Sprintf("TeamWERK Video-Encoder %s\n\n"+
+	text := fmt.Sprintf("TeamWERK-VideoEncoder %s\n\n"+
 		"Encodiert Spielvideos auf diesem Rechner (Format vom Server vorgegeben: H.265/1080p oder H.264/720p) und lädt sie in TeamWERK hoch.\n\n%s",
 		appVersion(u.app), ffmpegbin.Notice())
 	l := widget.NewLabel(text)

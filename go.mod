@@ -1,6 +1,6 @@
-module github.com/team-stuttgart/teamwerk-oss/tools/video-encoder
+module github.com/team-stuttgart/teamwerk-oss-videoencoder
 
-go 1.26.0
+go 1.27.0
 
 require (
 	fyne.io/fyne/v2 v2.8.1

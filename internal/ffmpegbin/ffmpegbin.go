@@ -1,8 +1,8 @@
 // Package ffmpegbin liefert den Pfad zu einer ausführbaren ffmpeg-Binary.
 //
 // Release-Builds betten einen statischen GPL-Build von ffmpeg für die jeweilige
-// Zielplattform ein (bin/ffmpeg.gz samt Lizenz-/Herkunftsdateien, abgelegt vom
-// Job `video-encoder` in .github/workflows/release.yml vor dem Build). Beim
+// Zielplattform ein (bin/ffmpeg.gz samt Lizenz-/Herkunftsdateien, abgelegt von
+// scripts/fetch-ffmpeg.sh vor dem Build). Beim
 // ersten Start wird die Binary ins Cache-Verzeichnis entpackt und von dort als
 // eigenständiger Prozess aufgerufen — gegen libav*/libx264 wird nicht gelinkt
 // (design.md, Entscheidung 4). Entwickler-Builds ohne eingebettete Binary fallen

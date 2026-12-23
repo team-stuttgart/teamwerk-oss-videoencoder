@@ -1,4 +1,4 @@
-# TeamWERK Video-Encoder
+# TeamWERK-VideoEncoder
 
 Desktop-Tool (Windows, macOS), mit dem Spielvideos in TeamWERK landen. Seit dem
 Change `video-offline-encoding-tool` ist das der **einzige** Upload-Weg — der
@@ -31,8 +31,8 @@ Der Encode-Vertrag steht an zwei Stellen und muss zusammenpassen:
 
 ## Aufbau
 
-Eigenes Go-Modul, **nicht** Teil des Server-Moduls (Fyne soll nicht in den
-Server-Build geraten) und nicht Teil von `make test`.
+Eigenes Repository (bis Version 1.90 unter `tools/video-encoder` in teamwerk-oss, Historie
+übernommen). Der Server (teamwerk-oss) liefert die Dateien aus und prüft den Encode-Vertrag.
 
 | Paket | Aufgabe |
 |---|---|
@@ -42,44 +42,46 @@ Server-Build geraten) und nicht Teil von `make test`.
 | `internal/ffmpegbin` | eingebettetes ffmpeg, Entpacken ins Cache-Verzeichnis beim ersten Start |
 | `internal/progress` | Drosselung der Fortschrittsmeldungen, Restzeit |
 
-Die `internal/`-Pakete sind reines Go und laufen in der CI
-(eigener Workflow `.github/workflows/video-encoder.yml`, nur bei Änderungen unter
-`tools/video-encoder/`) ohne Fenstersystem. Er hängt bewusst nicht an `ci.yml`,
-damit er kein Release aufhält.
+Die `internal/`-Pakete sind reines Go und laufen ohne Fenstersystem (`make test`).
 
 ## Entwickeln
 
 ```bash
-cd tools/video-encoder
-go test ./internal/...          # mit ffmpeg/ffprobe im PATH laufen auch die Integrationstests
-go run .                        # braucht C-Compiler (Xcode CLT / MinGW) für Fyne; nutzt ffmpeg aus dem PATH
+make test                       # = go test ./internal/...          # mit ffmpeg/ffprobe im PATH laufen auch die Integrationstests
+make run                        # braucht C-Compiler (Xcode CLT / MinGW) für Fyne; nutzt ffmpeg aus dem PATH
 ```
 
 Ohne eingebettete Binary nimmt das Tool das `ffmpeg` aus dem `PATH`. Einen
 release-artigen Build mit eingebettetem ffmpeg bekommt man, indem man die
 Dateien für die eigene Plattform nach `internal/ffmpegbin/bin/` legt (Namen und
-Quelle: `internal/ffmpegbin/bin/README.md`, Prüfsummen im Release-Workflow).
+Quelle: `internal/ffmpegbin/bin/README.md`, Prüfsummen in `scripts/fetch-ffmpeg.sh`).
 
 Gegen einen lokalen `http://`-Server funktionieren Login und Upload, der
 Token-Refresh nach 15 min aber nicht: das Refresh-Cookie ist `Secure`.
 
 ## Release
 
-Jedes Release trägt die Encoder-Assets. `.github/workflows/release.yml` baut sie
-aber nur neu (Job `video-encoder`, nativ pro Plattform, Fyne braucht CGo, deshalb
-kein Cross-Compile), wenn sich `tools/video-encoder/` seit dem jüngsten Release mit
-vollständigen Encoder-Assets geändert hat; sonst übernimmt Job `encoder-carryover`
-dessen Dateien. Neubau erzwingen: release manuell mit `encoder_build` starten (nötig
-etwa nach geänderten Repo-Variablen `ENCODER_APP_ID`/`ENCODER_DEFAULT_SERVER`).
-Angehängt werden:
+Gebaut wird lokal auf dem Mac (Apple Silicon), Windows mit MinGW quer übersetzt
+(`brew install mingw-w64`). Go ab 1.27, die App läuft damit ab macOS 13 und Windows 10.
+Die Versionen zählen von 1.90 (letzte Fassung aus teamwerk-oss) weiter.
 
-- `teamwerk-video-encoder-windows-amd64.exe`
-- `teamwerk-video-encoder-macos.dmg` (Universal: Apple Silicon + Intel)
-- `teamwerk-video-encoder-ffmpeg-licenses.zip` (Lizenz-/Herkunftstexte der gebündelten ffmpeg-Builds)
+```bash
+make dist VERSION=1.91.0        # nach dist/, zum Ausprobieren
+make release VERSION=1.91.0     # dist + Tag v1.91.0 + GitHub-Release (nur von main, sauber)
+make publish REMOTE=<ssh-ziel> TAG=v1.91.0   # auf den TeamWERK-Server
+```
 
-Die Download-Links auf `/videos` zeigen auf `releases/latest/download/…`
-(`web/src/lib/videoEncoderDownloads.ts`) — Asset-Namen dort und im Workflow
-gleich halten.
+Dateien eines Releases:
+
+- `teamwerk-videoencoder-<v>-macos.dmg` (Universal: Apple Silicon + Intel, ad hoc signiert)
+- `teamwerk-videoencoder-<v>-windows-x64.exe`
+- `teamwerk-videoencoder-<v>-ffmpeg-licenses-{macos,windows}.zip`
+
+TeamWERK liefert sie unter „Video hochladen“ aus (`GET /api/videos/encoder-downloads`, Datei-
+Whitelist in `internal/videos/encoder_downloads.go` von teamwerk-oss). Der User-Agent
+`TeamWERK-Video-Encoder/<Version>` und die App-ID `org.teamwerk.videoencoder` bleiben trotz des
+neuen Namens: am User-Agent erkennt der Server alte Versionen, an der App-ID hängen die
+gespeicherten Einstellungen.
 
 **Nicht signiert.** macOS zeigt beim ersten Start „nicht verifizierter
 Entwickler“ (Rechtsklick → Öffnen), Windows SmartScreen „Unbekannter

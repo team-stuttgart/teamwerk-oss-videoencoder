@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/encode"
+	"github.com/team-stuttgart/teamwerk-oss-videoencoder/internal/encode"
 	"io"
 	"net/http"
 	"net/http/httptest"

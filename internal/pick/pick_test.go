@@ -3,7 +3,7 @@ package pick
 import (
 	"testing"
 
-	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/client"
+	"github.com/team-stuttgart/teamwerk-oss-videoencoder/internal/client"
 )
 
 const today = "2026-09-19"

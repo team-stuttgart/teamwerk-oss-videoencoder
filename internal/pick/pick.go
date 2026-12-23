@@ -13,7 +13,7 @@ package pick
 import (
 	"sort"
 
-	"github.com/team-stuttgart/teamwerk-oss/tools/video-encoder/internal/client"
+	"github.com/team-stuttgart/teamwerk-oss-videoencoder/internal/client"
 )
 
 // Teams liefert die wählbaren Mannschaften in Server-Reihenfolge (Rollen-Teams

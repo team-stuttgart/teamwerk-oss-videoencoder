@@ -1,8 +1,8 @@
 # Eingebettetes ffmpeg
 
 Dieses Verzeichnis wird per `go:embed` in das Tool eingebettet. Im Repository
-liegt hier nur diese Datei; der Release-Build (`.github/workflows/release.yml`,
-Job `video-encoder`) legt vor dem `go build` die zur Zielplattform passenden
+liegt hier nur diese Datei; der Release-Build (`scripts/build-*.sh`,
+über `scripts/fetch-ffmpeg.sh`) legt vor dem `go build` die zur Zielplattform passenden
 Dateien daneben:
 
 | Datei            | Inhalt                                                        |
@@ -13,9 +13,9 @@ Dateien daneben:
 | `ffmpeg.SOURCE`  | Download-URL und SHA-256 des verwendeten Assets                |
 
 Quelle: <https://github.com/eugeneware/ffmpeg-static/releases> (Tag und
-Prüfsummen sind im Workflow gepinnt). Die Dateien sind per `.gitignore`
+Prüfsummen sind in `scripts/fetch-ffmpeg.sh` gepinnt). Die Dateien sind per `.gitignore`
 ausgeschlossen — nie einchecken.
 
 Lokal ohne diese Dateien gebaut, verwendet das Tool das `ffmpeg` aus dem `PATH`.
 Zum lokalen Test eines Release-artigen Builds die Dateien für die eigene
-Plattform von dort herunterladen und hier ablegen (siehe `../../../README.md`).
+Plattform von dort herunterladen und hier ablegen (siehe `README.md` im Wurzelverzeichnis).

@@ -1,4 +1,4 @@
-// Command teamwerk-video-encoder ist das Offline-Encoding-Tool für TeamWERK:
+// Command teamwerk-videoencoder (TeamWERK-VideoEncoder) ist das Offline-Encoding-Tool für TeamWERK:
 // Spielvideo auswählen, auf diesem Rechner in das Zielformat encodieren
 // (H.264/yuv420p, 720p, 4-s-Keyframes, AAC) und über den bestehenden
 // tus-Upload hochladen. Der Server packt die Datei danach nur noch um.
@@ -29,14 +29,14 @@ const (
 
 func main() {
 	a := app.NewWithID(appID)
-	w := a.NewWindow("TeamWERK Video-Encoder")
+	w := a.NewWindow("TeamWERK-VideoEncoder")
 	u := newUI(a, w)
 	w.SetContent(u.build())
 	w.SetOnDropped(u.onDropped)
 	w.SetCloseIntercept(u.onClose)
 	a.Lifecycle().SetOnStopped(u.stopRun)
 	w.SetMainMenu(fyne.NewMainMenu(fyne.NewMenu("Hilfe",
-		fyne.NewMenuItem("Über TeamWERK Video-Encoder …", u.showAbout))))
+		fyne.NewMenuItem("Über TeamWERK-VideoEncoder …", u.showAbout))))
 	w.Resize(fyne.NewSize(640, 640))
 	w.Show()
 	u.warmUp()
