@@ -8,3 +8,4 @@ dist/
 *.app
 *.exe
 *.dmg
+FyneApp.toml.orig

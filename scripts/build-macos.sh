@@ -4,6 +4,9 @@
 set -euo pipefail
 version=$1 build=$2 app=$3 appid=$4 asset=$5
 cd "$(dirname "$0")/.."
+# fyne package zählt Build in FyneApp.toml hoch: danach wiederherstellen (sauberer Release-Stand)
+cp FyneApp.toml FyneApp.toml.orig
+trap 'mv -f FyneApp.toml.orig FyneApp.toml' EXIT
 export MACOSX_DEPLOYMENT_TARGET=13.0
 rm -rf build/macos && mkdir -p build/macos/dmg dist
 lic=build/macos/licenses
