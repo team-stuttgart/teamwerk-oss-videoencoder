@@ -24,7 +24,7 @@ BUILD          ?= $(shell git rev-list --count HEAD 2>/dev/null || echo 1)
 .PHONY: help test run dist dist-macos dist-windows release clean _version _instance
 
 help:
-	@sed -n '1,14p' Makefile | sed 's/^# \{0,1\}//'
+	@sed -n '/^#/!q;p' Makefile | sed 's/^# \{0,1\}//'
 
 test:
 	go test ./internal/...
