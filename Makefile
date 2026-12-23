@@ -4,8 +4,8 @@
 #   make run                        GUI starten (ffmpeg aus dem PATH)
 #   make dist VERSION=1.91.0        macOS-DMG (Universal) und Windows-EXE nach dist/
 #   make release VERSION=1.91.0     dist + Tag v1.91.0 + GitHub-Release mit den Dateien
-#   make publish REMOTE=<ssh-ziel> [TAG=v1.91.0]
-#                                   Dateien eines Releases auf den TeamWERK-Server
+#
+# Auf den TeamWERK-Server kommt ein Release aus teamwerk-oss: make publish-encoder TAG=v1.91.0
 #
 # Windows wird mit MinGW quer übersetzt (Fyne braucht CGo):
 #   brew install mingw-w64
@@ -21,7 +21,7 @@ FYNE_VERSION   := v1.7.2
 WIN_CC         ?= x86_64-w64-mingw32-gcc
 BUILD          ?= $(shell git rev-list --count HEAD 2>/dev/null || echo 1)
 
-.PHONY: help test run dist dist-macos dist-windows release publish clean _version _instance
+.PHONY: help test run dist dist-macos dist-windows release clean _version _instance
 
 help:
 	@sed -n '1,16p' Makefile | sed 's/^# \{0,1\}//'
@@ -58,9 +58,6 @@ dist-windows: _version _instance build/fyne
 
 release: dist
 	scripts/release.sh "$(VERSION)"
-
-publish:
-	scripts/publish.sh
 
 clean:
 	rm -rf build dist zz_instance.go

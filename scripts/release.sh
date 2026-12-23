@@ -13,4 +13,4 @@ prev=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
 notes=$(git log --no-merges --format='- %s' ${prev:+"$prev..$tag"} | head -40)
 gh release create "$tag" "${files[@]}" --title "TeamWERK-VideoEncoder $version" \
   --notes "${notes:-Erste Fassung als eigenes Repository.}"
-echo "Release $tag angelegt. Auf den Server: make publish REMOTE=<ssh-ziel> TAG=$tag"
+echo "Release $tag angelegt. Auf den Server, in teamwerk-oss: make publish-encoder TAG=$tag"

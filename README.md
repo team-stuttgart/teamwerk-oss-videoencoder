@@ -68,7 +68,7 @@ Die Versionen zählen von 1.90 (letzte Fassung aus teamwerk-oss) weiter.
 ```bash
 make dist VERSION=1.91.0        # nach dist/, zum Ausprobieren
 make release VERSION=1.91.0     # dist + Tag v1.91.0 + GitHub-Release (nur von main, sauber)
-make publish REMOTE=<ssh-ziel> TAG=v1.91.0   # auf den TeamWERK-Server
+# auf den TeamWERK-Server, in teamwerk-oss: make publish-encoder TAG=v1.91.0
 ```
 
 Dateien eines Releases:
